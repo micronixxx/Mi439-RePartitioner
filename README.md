@@ -5,7 +5,7 @@
 ---
 ## Downloads
 [![Latest Release](https://img.shields.io/badge/download-latest-blue)](https://github.com/Micronixxx/Mi439-RePartitioner/releases/latest)
-- `Mi439_repartition.zip` - Main tool
+- `Mi439_RePartitioner.zip` - Main tool
 - `Mi439_restore_original_partition_table.zip` - Stock layout restore
 
 ---
