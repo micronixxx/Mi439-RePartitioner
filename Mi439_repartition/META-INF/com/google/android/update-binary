@@ -1,6 +1,7 @@
 #!/sbin/sh
 # Redmi 8A Dynamic Repartition Script
-# By Nima Fanniasl (SmartNima.com)
+# By Micronix (micr0nix.t.me)
+# This is a fork of https://github.com/nimafanniasl/Mi439-RePartitioner
 
 OUTFD=$2
 ZIP=$3
@@ -12,35 +13,121 @@ ui_print() {
 
 DEVICE="/dev/block/mmcblk0"
 
-# Extract size from filename (default to 6GB if not detected)
+# Stock system start and 1 GiB vendor (same as original script)
+SYSTEM_START=3014656
+SECTORS_PER_GB=2097152
+VENDOR_SECTORS=2097152
+
+# Stock MI439 partition type GUIDs
+SYSTEM_GUID="97D7B011-54DA-4835-B3C4-917AD6E73D74"
+VENDOR_GUID="97D7B011-54DA-4835-B3C4-917AD6E73D74"
+USERDATA_GUID="1B81E7E6-F50D-419B-A739-2AEEF8DA3335"
+
+# Locate getevent so volume keys can be read inside recovery
+GETEVENT=""
+for P in getevent /sbin/getevent /system/bin/getevent /system/xbin/getevent; do
+  if command -v "$P" >/dev/null 2>&1; then
+    GETEVENT="$P"
+    break
+  fi
+done
+
+read_key() {
+  [ -n "$GETEVENT" ] || return 1
+  EMPTY=0
+  while true; do
+    if command -v timeout >/dev/null 2>&1; then
+      EV=$(timeout 60 "$GETEVENT" -lc 1 2>&1)
+      [ $? -eq 124 ] && continue
+    else
+      EV=$("$GETEVENT" -lc 1 2>&1)
+    fi
+    case "$EV" in
+      *KEY_VOLUMEUP*DOWN*)   echo up;    return 0 ;;
+      *KEY_VOLUMEDOWN*DOWN*) echo down;  return 0 ;;
+      *KEY_POWER*DOWN*)      echo power; return 0 ;;
+      *EV_*)                 EMPTY=0; continue ;;
+    esac
+    EMPTY=$((EMPTY + 1))
+    [ "$EMPTY" -ge 10 ] && { echo timeout; return 0; }
+    sleep 1
+  done
+}
+
+# Initial size from filename (kept for compatibility), otherwise 6 GB
 FILENAME=$(basename "$ZIP")
 SIZE_GB=$(echo "$FILENAME" | sed 's/Mi439_repartition_//;s/GB\.zip//' | grep -E '^[0-9]+$')
 [ -z "$SIZE_GB" ] && SIZE_GB=6
-
-# GUIDs
-SYSTEM_GUID="FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF"
-VENDOR_GUID="FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF"
-USERDATA_GUID="FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF"
+[ "$SIZE_GB" -lt 1 ] && SIZE_GB=1
+[ "$SIZE_GB" -gt 20 ] && SIZE_GB=20
 
 ui_print "Mi439 Repartitioner"
-ui_print "- By Nima Fanniasl (SmartNima.com - @NimaFanniasl)"
-ui_print "- Detected size: ${SIZE_GB}GB"
+ui_print "- By Micronix (micr0nix.t.me)"
+ui_print "- This is a fork of https://github.com/nimafanniasl/Mi439-RePartitioner"
 ui_print ""
 
+if [ -n "$GETEVENT" ]; then
+  while true; do
+    ui_print "-------- Select system size --------"
+    I=1
+    while [ "$I" -le 20 ]; do
+      if [ "$I" -eq "$SIZE_GB" ]; then
+        ui_print "> ${I} GB"
+      else
+        ui_print "  ${I} GB"
+      fi
+      I=$((I + 1))
+    done
+    ui_print "===================================="
+    ui_print "Volume Up   - Move up"
+    ui_print "Volume Down - Move down"
+    ui_print "Power       - Select"
+    ui_print "===================================="
+    KEY=$(read_key)
+    case "$KEY" in
+      up)      [ "$SIZE_GB" -gt 1 ]  && SIZE_GB=$((SIZE_GB - 1)) ;;
+      down)    [ "$SIZE_GB" -lt 20 ] && SIZE_GB=$((SIZE_GB + 1)) ;;
+      power)   break ;;
+      timeout) ui_print "Cannot read volume keys, using ${SIZE_GB} GB"; break ;;
+    esac
+  done
+else
+  ui_print "WARNING: getevent not found, cannot read volume keys."
+  ui_print "Using ${SIZE_GB} GB."
+fi
+
+ui_print ""
+ui_print "Selected system size: ${SIZE_GB} GB"
+ui_print ""
+
+# Calculate stock-aligned sectors for this layout
+SYSTEM_SECTORS=$((SIZE_GB * SECTORS_PER_GB))
+SYSTEM_END=$((SYSTEM_START + SYSTEM_SECTORS - 1))
+VENDOR_START=$((SYSTEM_END + 1))
+VENDOR_END=$((VENDOR_START + VENDOR_SECTORS - 1))
+USERDATA_START=$((VENDOR_END + 1))
+
+DISK_SECTORS=$(cat /sys/block/mmcblk0/size 2>/dev/null)
+if [ -n "$DISK_SECTORS" ] && [ "$USERDATA_START" -ge $((DISK_SECTORS - 33)) ]; then
+  ui_print "ERROR: ${SIZE_GB} GB is too large for this device!"
+  ui_print "Aborting without changes."
+  exit 1
+fi
+
 ui_print "[1/6] Deleting old partitions..."
-sgdisk --delete=62 "$DEVICE"  # userdata
-sgdisk --delete=61 "$DEVICE"  # cust
-sgdisk --delete=60 "$DEVICE"  # vendor
-sgdisk --delete=59 "$DEVICE"  # system
+sgdisk --delete=62 "$DEVICE" 2>/dev/null  # userdata
+sgdisk --delete=61 "$DEVICE" 2>/dev/null  # cust
+sgdisk --delete=60 "$DEVICE" 2>/dev/null  # vendor
+sgdisk --delete=59 "$DEVICE" 2>/dev/null  # system
 
 ui_print "[2/6] Creating ${SIZE_GB}GB system..."
-sgdisk --new=59:3014656:+${SIZE_GB}G --change-name=59:system --typecode=59:"$SYSTEM_GUID" "$DEVICE"
+sgdisk --new=59:${SYSTEM_START}:${SYSTEM_END} --change-name=59:system --typecode=59:"$SYSTEM_GUID" "$DEVICE"
 
 ui_print "[3/6] Creating 1GB vendor..."
-sgdisk --new=60:0:+1G --change-name=60:vendor --typecode=60:"$VENDOR_GUID" "$DEVICE"
+sgdisk --new=60:${VENDOR_START}:${VENDOR_END} --change-name=60:vendor --typecode=60:"$VENDOR_GUID" "$DEVICE"
 
 ui_print "[4/6] Allocating remaining space to userdata..."
-sgdisk --new=62:0:0 --change-name=62:userdata --typecode=62:"$USERDATA_GUID" "$DEVICE"
+sgdisk --new=62:${USERDATA_START}:0 --change-name=62:userdata --typecode=62:"$USERDATA_GUID" "$DEVICE"
 
 ui_print "[5/6] Formatting partitions..."
 umount /system /vendor /data 2>/dev/null
