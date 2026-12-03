@@ -1,65 +1,68 @@
-# Mi439 Dynamic Partition Manager 🔧
+# Mi439 RePartitioner
 
-**A TWRP flashable tool for Mi439 Devices to resize system partition while preserving vendor space**
+**A flashable tool for Mi439 Devices to resize system partition while preserving vendor space**
 
 ---
-## 📥 Downloads
-[![Latest Release](https://img.shields.io/badge/download-latest-blue)](https://github.com/nimafanniasl/Mi439-RePartitioner/releases/latest)
+## Downloads
+[![Latest Release](https://img.shields.io/badge/download-latest-blue)](https://github.com/Micronixxx/Mi439-RePartitioner/releases/latest)
 - `Mi439_repartition.zip` - Main tool
-- `Mi439_restore_partitions.zip` - Stock layout restore
+- `Mi439_restore_original_partition_table.zip` - Stock layout restore
 
 ---
 
-## 📌 Features
-- **Dynamic System Resizing**
-- 🛡️ **Safety First** - Maintains original partition alignment
-- 🔄 **Restore Support** - Return to stock partition table
-- 📱 **TWRP Compatible** - Works with custom recoveries
-- 💾 **Auto-Formatting** - Creates fresh EXT4 filesystems
+## Features
+- **Dynamic System Resizing** - Choose 1 GB to 20 GB from an on-screen list with the volume keys
+- **Safety First** - Maintains original partition alignment
+- **Restore Support** - Return to the exact stock partition table
+- **TWRP Compatible** - Works with custom recoveries
+- **Auto-Formatting** - Creates fresh EXT4 filesystems
 
 ---
 
-## ⚡ Quick Start
+## Quick Start
 
 ### Prerequisites
 - Unlocked bootloader
-- Custom recovery (TWRP/OFOX)
+- Custom recovery
 - **Backup important data!**
 
 ### Installation
-1. **Flash Repartitioner**:
-   ```bash
-   # Default 6GB system
-   Install → Mi439_repartition.zip
 
-   # Custom size (e.g., 10GB)
-   Rename to: Mi439_repartition_10GB.zip → Flash
-   ```
+> **Backup important data first** - both ZIPs format partitions.
 
-2. **Restore Original Layout**:
-   ```bash
-   Install → Mi439_restore_partitions.zip
-   ```
+1. **Repartition (choose system size)**
+   - Boot into recovery.
+   - `Install → Mi439_repartition.zip`
+   - The script shows a list from 1 GB to 20 GB:
+     - **Volume Up** - move up (towards 1 GB)
+     - **Volume Down** - move down (towards 20 GB)
+     - **Power** - select and start
+   - System, vendor and userdata are recreated, then formatted.
+
+2. **Restore stock layout**
+   - Boot into recovery.
+   - `Install → Mi439_restore_original_partition_table.zip`
+   - Restores the real stock layout: system 4.5 GiB, vendor 1.5 GiB, cust 832 MiB, userdata to the end of the disk. Partitions are formatted and recovery is rebooted.
 
 ---
 
-## ⚠️ Critical Warnings
-- **‼️ BREAKS DYNAMIC PARTITION SUPPORT**
+## Critical Warnings
+- **BREAKS DYNAMIC PARTITION SUPPORT**
   - After flashing repartition ZIP:
     - **Can't install** dynamic ROMs
     - **Must flash restore ZIP** first
 
-- **🔁 Repartitioning Rules**:
+- **Repartitioning Rules**:
   - **Always restore** before changing sizes again
   - **Never skip** format/verification steps
 
 ---
 
-## 💬 Support
-**Found a bug?** Open an [issue](https://github.com/nimafanniasl/Mi439-RePartitioner/issues)
+## Support
+**Found a bug?** Open an [issue](https://github.com/Micronixxx/Mi439-RePartitioner/issues)
 
 ---
 
 ## Credits
 - Developed by **[Nima Fanniasl](https://smartnima.com)**
-- Telegram: [@NimaFanniasl](https://t.me/NimaFanniasl)
+- Forked by **[Micronix](https://t.me/micr0nix)**
