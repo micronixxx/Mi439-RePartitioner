@@ -1,6 +1,7 @@
 #!/sbin/sh
 # Mi439 Partition Table Restore Script
-# By Nima Fanniasl (SmartNima.com)
+# By Micronix (micr0nix.t.me)
+# This is a fork of https://github.com/nimafanniasl/Mi439-RePartitioner
 
 OUTFD=$2
 ZIP=$3
@@ -12,39 +13,58 @@ ui_print() {
 
 DEVICE="/dev/block/mmcblk0"
 
-# Original Android GUIDs from device
-SYSTEM_GUID="FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF"  # system
-VENDOR_GUID="FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF"  # vendor
-CUST_GUID="FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF"     # cust
-USERDATA_GUID="FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF" # userdata
+# Stock MI439 partition type GUIDs (from .stock-gpt/partition.xml)
+SYSTEM_GUID="97D7B011-54DA-4835-B3C4-917AD6E73D74"
+VENDOR_GUID="97D7B011-54DA-4835-B3C4-917AD6E73D74"
+CUST_GUID="1B81E7E6-F50D-419B-A739-2AEEF8DA3335"
+USERDATA_GUID="1B81E7E6-F50D-419B-A739-2AEEF8DA3335"
 
+# Stock layout (from .stock-gpt/rawprogram0.xml)
+# system:   3014656 .. 12451839  (4.5 GiB)
+# vendor:  12451840 .. 15597567  (1.5 GiB)
+# cust:    15597568 .. 17301503  (832 MiB)
+# userdata:17301504 .. end
+SYSTEM_START=3014656
+SYSTEM_END=12451839
+VENDOR_START=12451840
+VENDOR_END=15597567
+CUST_START=15597568
+CUST_END=17301503
+USERDATA_START=17301504
+
+ui_print "===================================="
 ui_print "Mi439 Partition Restorer"
 ui_print "- Restoring stock partition table..."
-ui_print "- By Nima Fanniasl (SmartNima.com)"
+ui_print "- By Micronix (micr0nix.t.me)"
+ui_print "- This is a fork of https://github.com/nimafanniasl/Mi439-RePartitioner"
+ui_print "===================================="
+ui_print " "
 
 # Delete modified partitions
 ui_print "[1/4] Removing modified partitions..."
-sgdisk --delete=61 "$DEVICE"  # userdata
-sgdisk --delete=60 "$DEVICE"  # vendor
-sgdisk --delete=59 "$DEVICE"  # system
+sgdisk --delete=62 "$DEVICE" 2>/dev/null  # userdata
+sgdisk --delete=61 "$DEVICE" 2>/dev/null  # cust
+sgdisk --delete=60 "$DEVICE" 2>/dev/null  # vendor
+sgdisk --delete=59 "$DEVICE" 2>/dev/null  # system
 
-# Recreate original partitions with exact sectors
+# Recreate original partitions with exact stock sectors
 ui_print "[2/4] Recreating stock partitions..."
-sgdisk --new=59:3014656:11403263 --change-name=59:system --typecode=59:"$SYSTEM_GUID" "$DEVICE"
-sgdisk --new=60:11403264:13500415 --change-name=60:vendor --typecode=60:"$VENDOR_GUID" "$DEVICE"
-sgdisk --new=61:13500416:15204351 --change-name=61:cust --typecode=61:"$CUST_GUID" "$DEVICE"
-sgdisk --new=62:0:0 --change-name=62:userdata --typecode=62:"$USERDATA_GUID" "$DEVICE"
+sgdisk --new=59:${SYSTEM_START}:${SYSTEM_END} --change-name=59:system --typecode=59:"$SYSTEM_GUID" "$DEVICE"
+sgdisk --new=60:${VENDOR_START}:${VENDOR_END} --change-name=60:vendor --typecode=60:"$VENDOR_GUID" "$DEVICE"
+sgdisk --new=61:${CUST_START}:${CUST_END} --change-name=61:cust --typecode=61:"$CUST_GUID" "$DEVICE"
+sgdisk --new=62:${USERDATA_START}:0 --change-name=62:userdata --typecode=62:"$USERDATA_GUID" "$DEVICE"
+
 # Format partitions
 ui_print "[3/4] Formatting partitions..."
 umount /system /vendor /data 2>/dev/null
 
-# System (4GB)
+# System (4.5 GiB)
 mke2fs -t ext4 -b 4096 -L system -m 0 /dev/block/mmcblk0p59
 
-# Vendor (1GB)
+# Vendor (1.5 GiB)
 mke2fs -t ext4 -b 4096 -L vendor -m 0 /dev/block/mmcblk0p60
 
-# Cust (832MB)
+# Cust (832 MiB)
 mke2fs -t ext4 -b 4096 -L cust -m 0 /dev/block/mmcblk0p61
 
 # Userdata
